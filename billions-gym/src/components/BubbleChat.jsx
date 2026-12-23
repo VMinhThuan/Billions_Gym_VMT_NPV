@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { aiService } from '../services/aiService';
 import { authUtils } from '../utils/auth';
 import './BubbleChat.css';
@@ -19,60 +20,8 @@ const BubbleChat = ({ isAuthenticated: propIsAuthenticated }) => {
     ]);
     const [inputText, setInputText] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const [isDragging, setIsDragging] = useState(false);
-    const [position, setPosition] = useState({ x: 20, y: 20 });
-    const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
 
     const messagesEndRef = useRef(null);
-    const chatContainerRef = useRef(null);
-    const bubbleRef = useRef(null);
-
-    // Restore position from localStorage
-    useEffect(() => {
-        const savedPosition = localStorage.getItem('bubbleChatPosition');
-        if (savedPosition) {
-            try {
-                const pos = JSON.parse(savedPosition);
-                const bubbleSize = 60;
-                const margin = 20;
-                const maxX = Math.max(margin, window.innerWidth - bubbleSize - margin);
-                const maxY = Math.max(margin, window.innerHeight - bubbleSize - margin);
-
-                const validatedX = Math.max(margin, Math.min(pos.x || margin, maxX));
-                const validatedY = Math.max(margin, Math.min(pos.y || margin, maxY));
-
-                setPosition({ x: validatedX, y: validatedY });
-            } catch (e) {
-                console.error('Error parsing saved position:', e);
-                setPosition({ x: 20, y: 20 });
-            }
-        } else {
-            setPosition({ x: 20, y: 20 });
-        }
-
-        // Handle window resize
-        const handleResize = () => {
-            setPosition(prev => {
-                const bubbleSize = 60;
-                const margin = 20;
-                const maxX = Math.max(margin, window.innerWidth - bubbleSize - margin);
-                const maxY = Math.max(margin, window.innerHeight - bubbleSize - margin);
-
-                return {
-                    x: Math.max(margin, Math.min(prev.x, maxX)),
-                    y: Math.max(margin, Math.min(prev.y, maxY))
-                };
-            });
-        };
-
-        window.addEventListener('resize', handleResize);
-        return () => window.removeEventListener('resize', handleResize);
-    }, []);
-
-    // Save position to localStorage
-    const savePosition = (pos) => {
-        localStorage.setItem('bubbleChatPosition', JSON.stringify(pos));
-    };
 
     // Keyboard shortcut Ctrl+/
     useEffect(() => {
@@ -91,80 +40,6 @@ const BubbleChat = ({ isAuthenticated: propIsAuthenticated }) => {
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
-
-    // Handle drag start
-    const handleBubbleMouseDown = (e) => {
-        if (isOpen) return;
-
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDragging(true);
-        const rect = bubbleRef.current?.getBoundingClientRect();
-        if (rect) {
-            setDragOffset({
-                x: e.clientX - rect.left,
-                y: e.clientY - rect.top
-            });
-        }
-    };
-
-    // Handle drag
-    useEffect(() => {
-        if (!isDragging) return;
-
-        let animationFrameId = null;
-        let lastX = position.x;
-        let lastY = position.y;
-
-        const handleMouseMove = (e) => {
-            if (!bubbleRef.current) return;
-
-            const bubbleWidth = bubbleRef.current.offsetWidth || 60;
-            const bubbleHeight = bubbleRef.current.offsetHeight || 60;
-
-            const newX = e.clientX - dragOffset.x;
-            const newY = e.clientY - dragOffset.y;
-
-            const maxX = window.innerWidth - bubbleWidth;
-            const maxY = window.innerHeight - bubbleHeight;
-
-            const minMargin = 20;
-            const constrainedX = Math.max(minMargin, Math.min(newX, maxX - minMargin));
-            const constrainedY = Math.max(minMargin, Math.min(newY, maxY - minMargin));
-
-            const threshold = 2;
-            if (Math.abs(constrainedX - lastX) > threshold || Math.abs(constrainedY - lastY) > threshold) {
-                if (animationFrameId) {
-                    cancelAnimationFrame(animationFrameId);
-                }
-
-                animationFrameId = requestAnimationFrame(() => {
-                    lastX = constrainedX;
-                    lastY = constrainedY;
-                    setPosition({ x: constrainedX, y: constrainedY });
-                });
-            }
-        };
-
-        const handleMouseUp = () => {
-            setIsDragging(false);
-            if (animationFrameId) {
-                cancelAnimationFrame(animationFrameId);
-            }
-            savePosition(position);
-        };
-
-        window.addEventListener('mousemove', handleMouseMove, { passive: true });
-        window.addEventListener('mouseup', handleMouseUp);
-
-        return () => {
-            window.removeEventListener('mousemove', handleMouseMove);
-            window.removeEventListener('mouseup', handleMouseUp);
-            if (animationFrameId) {
-                cancelAnimationFrame(animationFrameId);
-            }
-        };
-    }, [isDragging, dragOffset, position]);
 
     const handleSendMessage = async () => {
         if (!inputText.trim() || isLoading || !isAuthenticated) return;
@@ -308,65 +183,28 @@ const BubbleChat = ({ isAuthenticated: propIsAuthenticated }) => {
         return null;
     }
 
-    return (
+    return createPortal(
         <>
             {/* Bubble Button */}
-            <div
-                ref={bubbleRef}
+            <button
+                type="button"
                 className={`bubble-chat-button ${isOpen ? 'hidden' : ''}`}
-                style={{
-                    position: 'fixed',
-                    bottom: position.y || 20,
-                    right: position.x || 20,
-                    zIndex: 9999,
-                    cursor: isDragging ? 'grabbing' : 'grab',
-                    userSelect: 'none'
-                }}
-                onMouseDown={handleBubbleMouseDown}
-                onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (!isDragging) {
-                        setIsOpen(true);
-                    }
-                }}
+                onClick={() => setIsOpen(true)}
+                aria-label="Mở chat với AI"
+                aria-expanded={isOpen}
                 title="Chat với AI (Ctrl+/)"
             >
-                <div className="bubble-icon">💬</div>
-                <div className="bubble-pulse"></div>
-            </div>
+                <span className="bubble-icon" aria-hidden="true">💬</span>
+                <span className="bubble-pulse" aria-hidden="true"></span>
+            </button>
 
             {/* Chat Window */}
-            {isOpen && (() => {
-                const windowWidth = 380;
-                const windowHeight = 600;
-                const margin = 20;
-
-                let chatRight = position.x || margin;
-                let chatBottom = position.y || margin;
-
-                if (chatRight + windowWidth > window.innerWidth - margin) {
-                    chatRight = Math.max(margin, position.x - windowWidth - 10);
-                    if (chatRight + windowWidth > window.innerWidth - margin) {
-                        chatRight = window.innerWidth - windowWidth - margin;
-                    }
-                }
-
-                if (chatBottom + windowHeight > window.innerHeight - margin) {
-                    chatBottom = Math.max(margin, window.innerHeight - windowHeight - margin);
-                }
-
-                return (
-                    <div
-                        ref={chatContainerRef}
-                        className="bubble-chat-window"
-                        style={{
-                            position: 'fixed',
-                            bottom: chatBottom,
-                            right: chatRight,
-                            zIndex: 9999
-                        }}
-                    >
+            {isOpen && (
+                <div
+                    className="bubble-chat-window"
+                    role="dialog"
+                    aria-label="Chat với AI"
+                >
                         <div className="chat-header">
                             <div className="chat-header-info">
                                 <div className="chat-avatar">🤖</div>
@@ -474,10 +312,10 @@ const BubbleChat = ({ isAuthenticated: propIsAuthenticated }) => {
                                 ➤
                             </button>
                         </div>
-                    </div>
-                );
-            })()}
-        </>
+                </div>
+            )}
+        </>,
+        document.body
     );
 };
 

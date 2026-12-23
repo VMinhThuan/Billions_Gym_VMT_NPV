@@ -1,17 +1,23 @@
 /* Bubble Chat Styles - Dark Theme for User App */
 .bubble-chat-button {
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: max(20px, env(safe-area-inset-bottom));
+    z-index: 10001;
     width: 60px;
     height: 60px;
+    padding: 0;
+    border: 0;
     border-radius: 50%;
     background: linear-gradient(135deg, #da2128 0%, #b91c1c 100%);
+    color: #fff;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 4px 20px rgba(218, 33, 40, 0.4);
-    cursor: grab;
+    cursor: pointer;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     user-select: none;
-    touch-action: none;
     will-change: transform;
 }
 
@@ -22,10 +28,6 @@
 
 .bubble-chat-button.hidden {
     display: none;
-}
-
-.bubble-chat-button:active {
-    cursor: grabbing;
 }
 
 .bubble-icon {
@@ -56,10 +58,14 @@
 }
 
 .bubble-chat-window {
-    width: 380px;
-    height: 600px;
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    z-index: 10000;
+    width: min(380px, calc(100vw - 32px));
+    height: min(600px, calc(100dvh - 112px));
     max-width: calc(100vw - 40px);
-    max-height: calc(100vh - 40px);
+    max-height: calc(100vh - 112px);
     background: #1a1a1a;
     border-radius: 16px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
