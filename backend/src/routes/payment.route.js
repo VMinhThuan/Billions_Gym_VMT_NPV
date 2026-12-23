@@ -1,7 +1,12 @@
 const express = require('express');
 const paymentController = require('../controllers/payment.controller');
+const auth = require('../middlewares/auth.middleware');
+const authorize = require('../middlewares/role.middleware');
 
 const router = express.Router();
+
+// Thanh toán giả lập chỉ mở cho hội viên đã đăng nhập khi backend bật demo mode.
+router.post('/demo/create', auth, authorize(['HoiVien']), paymentController.createDemoPayment);
 
 // Routes cho MoMo Payment
 router.post('/momo/create', paymentController.createMomoPayment);

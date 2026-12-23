@@ -5,7 +5,7 @@ const ThanhToanSchema = new mongoose.Schema({
     soTien: { type: Number, required: true },
     ngayThanhToan: { type: Date, default: Date.now },
     noiDung: { type: String },
-    phuongThuc: { type: String, enum: ['TIEN_MAT', 'CHUYEN_KHOAN', 'THE_TIN_DUNG'], required: true },
+    phuongThuc: { type: String, enum: ['TIEN_MAT', 'CHUYEN_KHOAN', 'THE_TIN_DUNG', 'GIA_LAP'], required: true },
     trangThaiThanhToan: { type: String, enum: ['DANG_XU_LY', 'THANH_CONG', 'THAT_BAI'], default: 'DANG_XU_LY' },
     isLocked: { type: Boolean, default: false }, // Khóa chỉnh sửa sau khi hoàn thành
     maChiTietGoiTap: { type: mongoose.Schema.Types.ObjectId, ref: 'ChiTietGoiTap' } // Liên kết với gói tập

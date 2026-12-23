@@ -19,7 +19,7 @@ const ChiTietGoiTapSchema = new mongoose.Schema({
         default: 'CHO_THANH_TOAN'
     },
     thongTinThanhToan: {
-        phuongThuc: { type: String, enum: ['momo', 'zalopay'] },
+        phuongThuc: { type: String, enum: ['momo', 'zalopay', 'demo'] },
         orderId: { type: String },
         app_trans_id: { type: String }, // For ZaloPay
         amount: { type: Number },

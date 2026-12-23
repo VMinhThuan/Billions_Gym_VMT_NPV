@@ -244,7 +244,9 @@ const PaymentSuccess = () => {
                                     <div className="detail-item">
                                         <span className="label">Phương thức thanh toán:</span>
                                         <span className="value">
-                                            {paymentStatus.paymentMethod === 'momo' ? 'MoMo' : 'ZaloPay'}
+                                            {paymentStatus.paymentMethod === 'demo'
+                                                ? 'Giả lập thanh toán'
+                                                : paymentStatus.paymentMethod === 'momo' ? 'MoMo' : 'ZaloPay'}
                                         </span>
                                     </div>
                                     <div className="detail-item">
