@@ -27,7 +27,7 @@ const GEMINI_API_KEYS = process.env.GEMINI_API_KEYS
     ? process.env.GEMINI_API_KEYS.split(',').map(k => k.trim()).filter(Boolean)
     : process.env.GEMINI_API_KEY
         ? [process.env.GEMINI_API_KEY]
-        : ['AIzaSyCCa-AIzaSyCvteMi55IQujL95QBEWEN88Wtw9fPGExc']; // Fallback key
+        : [];
 
 if (GEMINI_API_KEYS.length === 0) {
     console.warn('⚠️ Không có GEMINI_API_KEY nào được cấu hình trong .env');
@@ -44,24 +44,26 @@ const rotateToNextKey = () => {
 
 const genAI = GEMINI_API_KEYS.length > 0 ? new GoogleGenerativeAI(getCurrentAPIKey()) : null;
 
-// Chỉ dùng gemini-2.5-flash; có thể override bằng ENV GEMINI_MODELS
-const GEMINI_MODEL_CANDIDATES = (process.env.GEMINI_MODELS || 'gemini-2.5-flash')
+// Ưu tiên model hiện được khuyến nghị; có thể override bằng ENV GEMINI_MODELS
+const GEMINI_MODEL_CANDIDATES = (process.env.GEMINI_MODELS || 'gemini-3.5-flash-lite')
     .split(',')
     .map(m => m.trim())
     .filter(Boolean);
 
-// Model mặc định: gemini-2.5-flash
-const model = genAI ? genAI.getGenerativeModel({ model: 'gemini-2.5-flash' }) : null;
+// Dùng cùng model mặc định cho chat trực tiếp và luồng fallback.
+const model = genAI && GEMINI_MODEL_CANDIDATES.length > 0
+    ? genAI.getGenerativeModel({ model: GEMINI_MODEL_CANDIDATES[0] })
+    : null;
 
 // DeepSeek API Configuration (Fallback khi Gemini fail)
-const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || 'sk-660c4c63f55b4ad59d3c4c29886eec9b';
+const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || '';
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/v1/chat/completions';
 const DEEPSEEK_MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-chat';
 
-// Groq API Configuration (Fallback cuối cùng khi cả Gemini và DeepSeek fail)
-const GROQ_API_KEY = process.env.GROQ_API_KEY;
-const GROQ_API_URL = process.env.GROQ_API_URL;
-const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'; // Updated: llama-3.1-70b-versatile đã bị decommissioned
+// Groq được ưu tiên cho các luồng JSON; Gemini và DeepSeek là dịch vụ dự phòng.
+const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
+const GROQ_API_URL = process.env.GROQ_API_URL || 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
 // Helper function để check xem Groq API có sẵn sàng không
 const isGroqAPIAvailable = () => {
@@ -377,7 +379,7 @@ const callGeminiJsonWithFallbackInternal = async (prompt, generationConfig = {})
                     rotateToNextKey();
                     break; // Break khỏi model loop để thử với key mới
                 }
-                errors.push({ model: modelName, key: currentKey.substring(0, 10) + '...', message: errMessage });
+                errors.push({ model: modelName, message: errMessage });
                 console.warn(`Gemini model "${modelName}" failed:`, errMessage);
                 // thử model tiếp theo
             }
