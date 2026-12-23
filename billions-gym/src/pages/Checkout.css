@@ -559,7 +559,7 @@
 /* Payment Methods */
 .payment-methods {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
     gap: 1rem;
 }
 
@@ -597,6 +597,33 @@
     background: #fdf2f8;
 }
 
+.payment-method.active.demo {
+    border-color: #16a34a;
+    background: #f0fdf4;
+}
+
+.payment-method.demo {
+    min-width: 0;
+}
+
+.payment-method-demo-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    text-align: left;
+}
+
+.payment-method-demo-copy strong {
+    color: #166534;
+}
+
+.payment-method-demo-copy small {
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
 .payment-logo {
     width: 40px;
     height: 40px;
@@ -607,6 +634,12 @@
     font-weight: 700;
     color: white;
     font-size: 1.125rem;
+}
+
+.payment-logo.demo {
+    flex: 0 0 40px;
+    background: #16a34a;
+    font-size: 1.4rem;
 }
 
 /* Transaction Details */

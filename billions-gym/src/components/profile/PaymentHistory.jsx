@@ -30,6 +30,7 @@ export function PaymentHistory({ payments = [] }) {
                 'TIEN_MAT': 'Tiền mặt',
                 'CHUYEN_KHOAN': 'Chuyển khoản',
                 'THE_TIN_DUNG': 'Thẻ tín dụng',
+                'GIA_LAP': 'Giả lập (Demo)',
                 'momo': 'MoMo',
                 'zalopay': 'ZaloPay'
             };

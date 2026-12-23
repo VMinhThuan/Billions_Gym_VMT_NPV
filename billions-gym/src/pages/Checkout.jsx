@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import SimpleLayout from '../components/layout/SimpleLayout';
-import { api } from '../services/api';
+import { api, getApiUrl } from '../services/api';
 import './Checkout.css';
 import zaloLogo from '../assets/icons/zalopay.svg';
 import momoLogo from '../assets/icons/momo.png';
@@ -728,9 +728,19 @@ const Checkout = ({ onNavigateToLogin, onNavigateToRegister }) => {
 
             console.log('Creating payment:', paymentRequest);
 
+            if (paymentMethod === 'demo') {
+                const response = await api.post('/payment/demo/create', paymentRequest);
+                if (!response?.success || !response?.data?.orderId) {
+                    throw new Error(response?.message || 'Không thể hoàn tất thanh toán giả lập.');
+                }
+
+                navigate(`/payment-success?orderId=${encodeURIComponent(response.data.orderId)}`);
+                return;
+            }
+
             let response;
             if (paymentMethod === 'momo') {
-                response = await fetch('http://localhost:4000/api/payment/momo/create', {
+                response = await fetch(getApiUrl('/payment/momo/create'), {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -739,7 +749,7 @@ const Checkout = ({ onNavigateToLogin, onNavigateToRegister }) => {
                 });
                 response = await response.json();
             } else if (paymentMethod === 'zalopay') {
-                response = await fetch('http://localhost:4000/api/payment/zalo/create', {
+                response = await fetch(getApiUrl('/payment/zalo/create'), {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -1076,8 +1086,10 @@ const Checkout = ({ onNavigateToLogin, onNavigateToRegister }) => {
                                 <h3 className="section-title">3. Phương thức thanh toán</h3>
                                 <div className="payment-methods">
                                     <button
+                                        type="button"
                                         className={`payment-method ${paymentMethod === 'zalopay' ? 'active zalopay' : ''}`}
                                         onClick={() => handlePaymentMethod('zalopay')}
+                                        aria-pressed={paymentMethod === 'zalopay'}
                                     >
                                         <div className="payment-logo zalopay">
                                             <img src={zaloLogo} alt="ZaloPay" className="w-10 h-10" aria-hidden="true" />
@@ -1085,13 +1097,27 @@ const Checkout = ({ onNavigateToLogin, onNavigateToRegister }) => {
                                         <span>ZaloPay</span>
                                     </button>
                                     <button
+                                        type="button"
                                         className={`payment-method ${paymentMethod === 'momo' ? 'active momo' : ''}`}
                                         onClick={() => handlePaymentMethod('momo')}
+                                        aria-pressed={paymentMethod === 'momo'}
                                     >
                                         <div className="payment-logo momo">
                                             <img src={momoLogo} alt="MoMo" className="w-10 h-10" aria-hidden="true" />
                                         </div>
                                         <span>MoMo</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`payment-method demo ${paymentMethod === 'demo' ? 'active' : ''}`}
+                                        onClick={() => handlePaymentMethod('demo')}
+                                        aria-pressed={paymentMethod === 'demo'}
+                                    >
+                                        <div className="payment-logo demo" aria-hidden="true">✓</div>
+                                        <span className="payment-method-demo-copy">
+                                            <strong>Giả lập thanh toán</strong>
+                                            <small>Thành công ngay · Không thu tiền</small>
+                                        </span>
                                     </button>
                                 </div>
                             </div>

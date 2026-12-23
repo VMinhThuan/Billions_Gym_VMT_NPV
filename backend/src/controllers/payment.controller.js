@@ -18,6 +18,139 @@ const buildRedirectUrl = (orderId, paymentData = {}) => {
 
 class PaymentController {
     /**
+     * Tạo và xác nhận thanh toán giả lập cho môi trường demo.
+     * Chỉ hội viên đã đăng nhập được gọi; cần bật PAYMENT_DEMO_MODE trên backend.
+     */
+    async createDemoPayment(req, res) {
+        if (String(process.env.PAYMENT_DEMO_MODE).toLowerCase() !== 'true') {
+            return res.status(403).json({
+                success: false,
+                message: 'Thanh toán giả lập hiện đang tắt.'
+            });
+        }
+
+        try {
+            const { packageId, paymentData } = req.body || {};
+            const userId = req.user?.id;
+
+            if (!packageId || !paymentData || !userId) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Thiếu thông tin gói tập hoặc người dùng.'
+                });
+            }
+
+            const packageInfo = await GoiTap.findById(packageId);
+            if (!packageInfo) {
+                return res.status(404).json({ success: false, message: 'Không tìm thấy gói tập.' });
+            }
+
+            const userInfo = await NguoiDung.findById(userId).select('_id vaiTro');
+            if (!userInfo) {
+                return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng.' });
+            }
+
+            if (paymentData.isUpgrade) {
+                if (!paymentData.existingPackageId) {
+                    return res.status(400).json({ success: false, message: 'Thiếu gói tập cần nâng cấp.' });
+                }
+
+                const existingPackage = await ChiTietGoiTap.findOne({
+                    _id: paymentData.existingPackageId,
+                    nguoiDungId: userId
+                });
+                if (!existingPackage) {
+                    return res.status(404).json({ success: false, message: 'Không tìm thấy gói tập hiện tại.' });
+                }
+            }
+
+            const amount = paymentData.isUpgrade
+                ? Number(paymentData.soTienBu || paymentData.upgradeAmount || 0)
+                : Number(packageInfo.donGia);
+
+            if (!Number.isFinite(amount) || amount <= 0) {
+                return res.status(400).json({ success: false, message: 'Số tiền thanh toán không hợp lệ.' });
+            }
+
+            const requestedStartDate = paymentData.startDate ? new Date(paymentData.startDate) : new Date();
+            const startDate = Number.isNaN(requestedStartDate.getTime()) ? new Date() : requestedStartDate;
+            const endDate = addDuration(startDate, packageInfo.thoiHan, packageInfo.donViThoiHan);
+            const finalBranchId = paymentData.keepPreviousInfo && paymentData.previousBranchId
+                ? paymentData.previousBranchId
+                : paymentData.branchId;
+            const finalPtId = paymentData.keepPreviousInfo && paymentData.previousPtId
+                ? paymentData.previousPtId
+                : null;
+            const orderId = `DEMO_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+            const registration = await ChiTietGoiTap.create({
+                goiTapId: packageId,
+                nguoiDungId: userId,
+                thoiGianDangKy: new Date(),
+                trangThaiThanhToan: 'CHO_THANH_TOAN',
+                soTienThanhToan: amount,
+                thongTinThanhToan: {
+                    phuongThuc: 'demo',
+                    orderId,
+                    amount,
+                    ketQuaThanhToan: {
+                        simulated: true,
+                        message: 'Thanh toán thành công (demo)',
+                        paidAt: new Date()
+                    }
+                },
+                thongTinKhachHang: paymentData,
+                branchId: finalBranchId,
+                ptDuocChon: finalPtId,
+                ngayChonPT: finalPtId ? new Date() : undefined,
+                ngayBatDau: startDate,
+                ngayKetThuc: endDate,
+                trangThaiDangKy: finalPtId ? 'DA_CHON_PT' : 'CHO_CHON_PT',
+                isUpgrade: Boolean(paymentData.isUpgrade),
+                soTienBu: paymentData.isUpgrade ? amount : 0,
+                giaGoiTapGoc: paymentData.giaGoiTapGoc || packageInfo.donGia,
+                ghiChu: paymentData.isUpgrade
+                    ? `Thanh toán giả lập nâng cấp gói ${packageInfo.tenGoiTap}`
+                    : 'Thanh toán giả lập (demo)'
+            });
+
+            await this.updateRegistrationStatus(orderId, 'DA_THANH_TOAN', {
+                simulated: true,
+                method: 'demo',
+                amount,
+                paidAt: new Date()
+            });
+
+            const confirmedRegistration = await ChiTietGoiTap.findById(registration._id);
+            if (confirmedRegistration?.trangThaiThanhToan !== 'DA_THANH_TOAN') {
+                return res.status(500).json({
+                    success: false,
+                    message: 'Không thể xác nhận thanh toán giả lập.'
+                });
+            }
+
+            return res.status(201).json({
+                success: true,
+                message: 'Thanh toán giả lập thành công.',
+                data: {
+                    orderId,
+                    status: 'DA_THANH_TOAN',
+                    paymentMethod: 'demo',
+                    amount,
+                    packageName: packageInfo.tenGoiTap
+                }
+            });
+        } catch (error) {
+            console.error('PaymentController.createDemoPayment error:', error);
+            return res.status(500).json({
+                success: false,
+                message: 'Lỗi khi tạo thanh toán giả lập.',
+                error: error.message
+            });
+        }
+    }
+
+    /**
      * Tạo thanh toán MoMo
      */
     async createMomoPayment(req, res) {
@@ -577,7 +710,9 @@ class PaymentController {
                             maChiTietGoiTap: updatedRegistration._id,
                             soTien: updatedRegistration.thongTinThanhToan?.amount || updatedRegistration.soTienThanhToan || 0,
                             ngayThanhToan: new Date(),
-                            phuongThuc: 'CHUYEN_KHOAN',
+                            phuongThuc: updatedRegistration.thongTinThanhToan?.phuongThuc === 'demo'
+                                ? 'GIA_LAP'
+                                : 'CHUYEN_KHOAN',
                             noiDung: `Thanh toán gói tập: ${updatedRegistration.goiTapId?.tenGoiTap || 'N/A'}`,
                             trangThaiThanhToan: 'THANH_CONG',
                             isLocked: true
