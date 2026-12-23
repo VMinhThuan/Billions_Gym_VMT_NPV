@@ -183,10 +183,16 @@
 }
 
 .user-message {
-    background: linear-gradient(135deg, #da2128 0%, #b91c1c 100%);
-    color: white;
+    background: linear-gradient(135deg, #c91820 0%, #99131a 100%);
+    color: #fff;
     align-self: flex-end;
     border-bottom-right-radius: 4px;
+}
+
+.user-message .message-content,
+.user-message .message-content p {
+    color: #fff !important;
+    opacity: 1;
 }
 
 .bot-message {
@@ -211,6 +217,11 @@
     font-size: 10px;
     opacity: 0.6;
     margin-top: 4px;
+}
+
+.user-message .message-time {
+    color: #ffe5e5;
+    opacity: 0.92;
 }
 
 .message-actions {
